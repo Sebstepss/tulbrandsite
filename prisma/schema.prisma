@@ -1,0 +1,307 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id              String    @id @default(cuid())
+  email           String    @unique
+  name            String?
+  password        String
+  role            Role      @default(USER)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  address         String?
+  avatar          String?
+  bio             String?
+  company         String?
+  emailVerifiedAt DateTime?
+  experience      String?
+  isActive        Boolean   @default(true)
+  isPublic        Boolean   @default(false)
+  lastLoginAt     DateTime?
+  phone           String?
+  skills          String[]
+  socialLinks     Json?
+  title           String?
+  username        String?   @unique
+  website         String?
+
+  notifications Notification[]
+
+  // Workflow relations
+  createdBoards    Board[]           @relation("BoardCreator")
+  boardAssignments BoardAssignment[] @relation("BoardMember")
+  assignedTasks    Task[]            @relation("TaskAssignee")
+  createdTasks     Task[]            @relation("TaskCreator")
+  taskComments     TaskComment[]     @relation("CommentAuthor")
+
+  @@map("users")
+}
+
+model Service {
+  id          String   @id @default(cuid())
+  title       String
+  description String
+  icon        String?
+  image       String?
+  features    String[]
+  price       String?
+  active      Boolean  @default(true)
+  order       Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@map("services")
+}
+
+model Portfolio {
+  id          String    @id @default(cuid())
+  title       String
+  description String
+  shortDesc   String?
+  client      String?
+  category    String
+  tags        String[]
+  images      String[]
+  url         String?
+  github      String?
+  featured    Boolean   @default(false)
+  status      Status    @default(COMPLETED)
+  startDate   DateTime?
+  endDate     DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@map("portfolio")
+}
+
+model BlogPost {
+  id                 String    @id @default(cuid())
+  title              String
+  slug               String    @unique
+  excerpt            String?
+  content            String
+  image              String?
+  author             String
+  category           String
+  tags               String[]
+  published          Boolean   @default(false)
+  featured           Boolean   @default(false)
+  publishedAt        DateTime?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+  canonicalUrl       String?
+  metaDescription    String?
+  metaKeywords       String[]
+  metaTitle          String?
+  ogDescription      String?
+  ogImage            String?
+  ogTitle            String?
+  readingTime        Int?
+  twitterDescription String?
+  twitterImage       String?
+  twitterTitle       String?
+  views              Int       @default(0)
+
+  @@map("blog_posts")
+}
+
+model TeamMember {
+  id        String   @id @default(cuid())
+  name      String
+  position  String
+  bio       String?
+  image     String?
+  email     String?
+  linkedin  String?
+  twitter   String?
+  github    String?
+  skills    String[]
+  active    Boolean  @default(true)
+  order     Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("team_members")
+}
+
+model Notification {
+  id        String            @id @default(cuid())
+  userId    String
+  title     String
+  message   String
+  type      NotificationType  @default(INFO)
+  isRead    Boolean           @default(false)
+  actionUrl String?
+  metadata  Json?
+  createdAt DateTime          @default(now())
+  updatedAt DateTime          @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("notifications")
+}
+
+enum Role {
+  USER
+  ADMIN
+  SUPER_ADMIN
+  CLIENT
+  WORKER
+  EDITOR
+}
+
+enum Status {
+  PLANNING
+  IN_PROGRESS
+  COMPLETED
+  ON_HOLD
+}
+
+enum NotificationType {
+  INFO
+  SUCCESS
+  WARNING
+  ERROR
+  SYSTEM
+  REMINDER
+}
+
+enum BoardState {
+  ACTIVE
+  ARCHIVED
+  DELETED
+}
+
+// Workflow System Models
+model Board {
+  id          String      @id @default(cuid())
+  title       String
+  description String?
+  color       String      @default("#3B82F6")
+  icon        String?
+  isActive    Boolean        @default(true)
+  boardState  BoardState     @default(ACTIVE)
+  archivedAt  DateTime?
+  deletedAt   DateTime?
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  // Relations
+  createdBy   String
+  creator     User     @relation("BoardCreator", fields: [createdBy], references: [id], onDelete: Cascade)
+
+  statuses    BoardStatus[]
+  tasks       Task[]
+  assignments BoardAssignment[]
+
+  @@map("boards")
+}
+
+model BoardStatus {
+  id       String @id @default(cuid())
+  name     String
+  color    String @default("#10B981")
+  order    Int    @default(0)
+  isDefault Boolean @default(false)
+
+  boardId  String
+  board    Board  @relation(fields: [boardId], references: [id], onDelete: Cascade)
+
+  tasks    Task[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([boardId, name])
+  @@map("board_statuses")
+}
+
+model Task {
+  id          String    @id @default(cuid())
+  title       String
+  description String?
+  priority    Priority  @default(MEDIUM)
+  dueDate     DateTime?
+  startDate   DateTime?
+  estimatedHours Int?
+  actualHours    Int?
+  tags        String[]
+  attachments Json?
+  position    Int       @default(0)
+
+  boardId     String
+  board       Board     @relation(fields: [boardId], references: [id], onDelete: Cascade)
+
+  statusId    String
+  status      BoardStatus @relation(fields: [statusId], references: [id])
+
+  assignedTo  String?
+  assignee    User?     @relation("TaskAssignee", fields: [assignedTo], references: [id])
+
+  createdBy   String
+  creator     User      @relation("TaskCreator", fields: [createdBy], references: [id])
+
+  parentTaskId String?
+  parentTask   Task?    @relation("TaskSubtasks", fields: [parentTaskId], references: [id])
+  subtasks     Task[]   @relation("TaskSubtasks")
+
+  comments    TaskComment[]
+
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@map("tasks")
+}
+
+model TaskComment {
+  id        String   @id @default(cuid())
+  content   String
+
+  taskId    String
+  task      Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  authorId  String
+  author    User     @relation("CommentAuthor", fields: [authorId], references: [id])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("task_comments")
+}
+
+model BoardAssignment {
+  id       String @id @default(cuid())
+
+  boardId  String
+  board    Board  @relation(fields: [boardId], references: [id], onDelete: Cascade)
+
+  userId   String
+  user     User   @relation("BoardMember", fields: [userId], references: [id], onDelete: Cascade)
+
+  role     BoardRole @default(MEMBER)
+
+  createdAt DateTime @default(now())
+
+  @@unique([boardId, userId])
+  @@map("board_assignments")
+}
+
+enum Priority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+enum BoardRole {
+  OWNER
+  ADMIN
+  MEMBER
+  VIEWER
+}

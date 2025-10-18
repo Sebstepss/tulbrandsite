@@ -1,0 +1,10 @@
+{
+  "model": "gpt-3.5-turbo",
+  "temperature": 0.7,
+  "maxTokens": 2000,
+  "enabled": true,
+  "autoSelectImages": true,
+  "downloadPexelsImages": true,
+  "openaiApiKey": "your-openai-api-key-here",
+  "pexelsApiKey": "your-pexels-api-key-here"
+}
